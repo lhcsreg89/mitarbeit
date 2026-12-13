@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mitarbeit">
+<title>Mitarbeit benoten</title>
+<meta name="claude:search" content="Handytaugliche App zum Benoten der Mitarbeit im Unterricht. Lehrpersonen legen Klassen, Schülerinnen und Schüler an, starten pro Fach und Datum eine Stunde und vergeben mit Plus- und Minus-Tasten Mitarbeitssymbole von eingekreistem Plus bis eingekreistem Minus. Aus den Einheiten berechnet die App Zwischen- und Gesamtnoten als Durchschnitt und exportiert sie als CSV.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#24211e);--ink:light-dark(#111,#f2efea);--mute:light-dark(#5c5852,#b3ada4);--line:light-dark(#d3cec6,#3a3631);--acc:#c8371e;--acc2:light-dark(#a82c16,#ff6a4d);--good:light-dark(#1d6b3a,#6fd193)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font-size:clamp(28px,6vw,40px);font-weight:700}
+h2{font-size:22px;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:16px}
+header.top{background:var(--ink);color:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+header.top div{max-width:760px;margin:0 auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header.top h1{font-size:24px}
+header.top span{color:var(--bg);opacity:.75;font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:120px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+button.small{min-height:36px;padding:4px 10px;font-size:14px}
+button.del{border-color:var(--acc2);color:var(--acc2)}
+button:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.note{border-left:4px solid var(--acc);padding:8px 12px;background:var(--panel);font-size:14px;margin:0 0 16px;border-radius:0 8px 8px 0}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;border-radius:0;min-height:60px;font-size:14px;color:var(--mute)}
+nav.tabs button[aria-current=true]{color:var(--acc2);box-shadow:inset 0 3px 0 var(--acc)}
+/* Bewertungsliste */
+.unithead{background:var(--ink);color:var(--bg);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.unithead h2{font-size:26px}
+.unithead p{margin:4px 0 0;opacity:.8}
+ul.pupils{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+ul.pupils li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-top:1px solid var(--line)}
+ul.pupils li:first-child{border-top:0}
+.pname{font-size:17px;overflow-wrap:anywhere}
+.pname .fbtn{display:block;margin-top:4px;min-height:32px;padding:2px 10px;font-size:13px;font-weight:600;border-color:var(--line);color:var(--mute)}
+.pname .fbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+li.abs .pname{color:var(--mute)}
+.fx{display:grid;place-items:center;width:48px;height:48px;font-size:13px;font-weight:700;color:var(--mute);border:2px dashed var(--line);border-radius:50%}
+.fs{color:var(--mute);font-weight:700}
+.pname small{display:block;color:var(--mute);font-size:13px}
+.ctl{display:grid;grid-template-columns:48px 56px 48px;align-items:center;justify-items:center;gap:4px}
+.ctl button{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1;display:grid;place-items:center}
+.ctl button.up{border-color:var(--good);color:var(--good)}
+.ctl button.dn{border-color:var(--acc2);color:var(--acc2)}
+.sym{width:48px;height:48px;color:var(--ink)}
+.sym.s{width:30px;height:30px}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0;text-align:center;font-size:13px;color:var(--mute)}
+.legend div{display:grid;justify-items:center;gap:2px}
+/* Tabellen */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:left;white-space:normal;min-width:120px;position:sticky;left:0;background:var(--panel)}
+td.avg{font-weight:700}
+.grade{font-weight:700;color:var(--acc2)}
+th button{min-height:32px;padding:2px 6px;font-size:13px;border-color:var(--line)}
+.list{list-style:none;padding:0;margin:8px 0 0}
+.list li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.list li input{flex:1}
+.empty{text-align:center;padding:24px 8px;color:var(--mute)}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10}
+.modal .panel{max-width:420px;width:100%;margin:0}
+.modal p{margin:0 0 16px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:11;font-size:15px;max-width:90vw}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.ctl .sym{transition:transform .12s}.ctl .sym.pop{transform:scale(1.15)}}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>Mitarbeit</h1><span id="sub">Benotung im Unterricht</span></div></header>
+<main id="app"><p class="empty">Wird geladen …</p></main>
+<nav class="tabs" id="tabs">
+  <button data-v="start">Stunde</button>
+  <button data-v="noten">Noten</button>
+  <button data-v="klassen">Klassen</button>
+  <button data-v="daten">Daten</button>
+</nav>
+<div id="modal" class="modal" hidden><div class="panel"><p id="mtext"></p><div class="row"><button id="mok" class="main">OK</button><button id="mno">Abbrechen</button></div></div></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+{
+/* ---------- Skala: Index 0 = bestes Symbol, 4 = schlechtestes ---------- */
+const LV=[
+  {note:1,name:'Sehr gut',sym:'eingekreistes Plus'},
+  {note:2,name:'Gut',sym:'Plus'},
+  {note:3,name:'Befriedigend',sym:'eingekreiste Welle'},
+  {note:4,name:'Genügend',sym:'Welle'},
+  {note:5,name:'Nicht genügend',sym:'eingekreistes Minus'}
+];
+const START=2; // eingekreiste Welle = Befriedigend
+const CIRC='<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.6"/>';
+const PLUS='<path d="M20 10v20M10 20h20" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>';
+const WAVE='<path d="M9 22c3.5-7 7.5-7 11-2s7.5 5 11-2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>';
+const MINUS='<path d="M10 20h20" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>';
+const SYM=[CIRC+PLUS,PLUS,CIRC+WAVE,WAVE,CIRC+MINUS];
+const svg=(i,cls='sym')=>`<svg class="${cls}" viewBox="0 0 40 40" role="img" aria-label="${LV[i].sym}, ${LV[i].name}">${SYM[i]}</svg>`;
+
+/* ---------- Speicher ---------- */
+const KEY='mitarbeit-v1';
+let S={klassen:[],einheiten:[]};
+let storeOk=true;
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.klassen))S=d;if(!Array.isArray(S.einheiten))S.einheiten=[]}}catch(e){storeOk=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storeOk=false;toast('Achtung: Speichern im Browser nicht möglich. Bitte Daten exportieren.')}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const fmtD=(iso,wd)=>{const[y,m,d]=iso.split('-').map(Number);const t=new Date(y,m-1,d);return (wd?WD[t.getDay()]+', ':'')+String(d).padStart(2,'0')+'.'+String(m).padStart(2,'0')+'.'+(wd?y:'')};
+const num=x=>x.toFixed(2).replace('.',',');
+const klasse=id=>S.klassen.find(k=>k.id===id);
+
+/* ---------- UI-Zustand ---------- */
+const U={view:'start',unit:null,kl:'',fach:'',datum:today(),nk:'',nf:'',von:'',bis:'',edit:''};
+if(S.klassen[0]){U.kl=S.klassen[0].id;U.nk=S.klassen[0].id}
+const app=document.getElementById('app');
+
+/* ---------- Dialog & Hinweis ---------- */
+const modal=document.getElementById('modal');
+let mres=null;
+const ask=(t,ok='OK')=>new Promise(r=>{document.getElementById('mtext').textContent=t;document.getElementById('mok').textContent=ok;modal.hidden=false;mres=r;document.getElementById('mno').focus()});
+document.getElementById('mok').onclick=()=>{modal.hidden=true;mres&&mres(true)};
+document.getElementById('mno').onclick=()=>{modal.hidden=true;mres&&mres(false)};
+let tt;
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3200)}
+
+/* ---------- Berechnung ---------- */
+function stats(kid,fach,von,bis){
+  const us=S.einheiten.filter(u=>u.klasseId===kid&&u.fach===fach&&(!von||u.datum>=von)&&(!bis||u.datum<=bis)).sort((a,b)=>a.datum.localeCompare(b.datum)||a.t-b.t);
+  return us;
+}
+const fehlt=(u,sid)=>!!(u.fehlt&&u.fehlt[sid]);
+function avg(us,sid){const v=us.filter(u=>!fehlt(u,sid)).map(u=>u.noten[sid]).filter(x=>x!==undefined).map(i=>LV[i].note);return v.length?{n:v.length,sum:v.reduce((a,b)=>a+b,0),avg:v.reduce((a,b)=>a+b,0)/v.length}:null}
+// Zwischennote nur bei genau x,50 (z. B. 2,50 -> 2-3), sonst keine Zusatzangabe
+const zw5=a=>{const c=Math.round(a*100);return c%100===50?Math.floor(c/100)+'-'+(Math.floor(c/100)+1):''};
+const faecher=kid=>[...new Set(S.einheiten.filter(u=>!kid||u.klasseId===kid).map(u=>u.fach))].sort((a,b)=>a.localeCompare(b,'de'));
+
+/* ---------- Ansichten ---------- */
+function setView(v){U.view=v;if(v!=='einheit')U.unit=null;render();window.scrollTo(0,0)}
+function render(){
+  for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',String(b.dataset.v===U.view||(U.view==='einheit'&&b.dataset.v==='start')));
+  app.innerHTML=({start:vStart,einheit:vEinheit,noten:vNoten,klassen:vKlassen,daten:vDaten})[U.view]();
+  if(!storeOk)app.insertAdjacentHTML('afterbegin','<p class="note">Dieser Browser erlaubt kein Speichern. Bitte unter „Daten“ regelmäßig exportieren.</p>');
+}
+
+function vStart(){
+  if(!S.klassen.length)return `<div class="panel"><h2>Willkommen</h2><p>Lege zuerst unter <b>Klassen</b> eine Klasse mit den Namen der Schülerinnen und Schüler an. Danach kannst du hier eine Stunde beginnen.</p><div class="row"><button class="main" data-a="goKlassen">Klasse anlegen</button><button data-a="beispiel">Beispielklasse laden</button></div><p class="hint">Die Beispielklasse enthält erfundene Namen zum Ausprobieren und kann wieder gelöscht werden.</p></div>${legend()}`;
+  const fl=faecher('');
+  const recent=[...S.einheiten].sort((a,b)=>b.datum.localeCompare(a.datum)||b.t-a.t).slice(0,6);
+  return `<div class="panel"><h2>Neue Stunde bewerten</h2>
+  <label for="sk">Klasse</label><select id="sk">${S.klassen.map(k=>`<option value="${esc(k.id)}"${k.id===U.kl?' selected':''}>${esc(k.name)} (${k.schueler.length})</option>`).join('')}</select>
+  <label for="sf">Fach</label><input id="sf" list="fl" value="${esc(U.fach)}" placeholder="z. B. Geschichte" autocomplete="off"><datalist id="fl">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>
+  <label for="sd">Datum</label><input id="sd" type="date" value="${esc(U.datum)}">
+  <div class="row" style="margin-top:16px"><button class="main" data-a="beginnen">Stunde beginnen</button></div>
+  <p class="hint">Jede Stunde startet für alle mit der eingekreisten Welle (Befriedigend).</p></div>
+  ${recent.length?`<div class="panel"><h2>Zuletzt bewertet</h2><ul class="list">${recent.map(u=>{const k=klasse(u.klasseId);return `<li><span style="flex:1">${esc(k?k.name:'?')} · ${esc(u.fach)} · ${fmtD(u.datum,true)}</span><button class="small" data-a="open" data-id="${esc(u.id)}">Öffnen</button></li>`}).join('')}</ul></div>`:''}
+  ${legend()}`;
+}
+function legend(){return `<div class="panel"><h3>Die Symbole</h3><div class="legend">${LV.map((l,i)=>`<div>${svg(i,'sym s')}<span>${l.note} ${l.name}</span></div>`).join('')}</div><p class="hint">Mit „fehlt“ unter dem Namen wird eine Stunde für abwesende Schüler/innen nicht gewertet. Rechte Taste ▲ macht das Symbol um eine Stufe besser, linke Taste ▼ um eine Stufe schlechter.</p></div>`}
+
+function vEinheit(){
+  const u=S.einheiten.find(x=>x.id===U.unit);if(!u)return vStart();
+  const k=klasse(u.klasseId);if(!k)return '<p class="empty">Klasse nicht gefunden.</p>';
+  const cnt=[0,0,0,0,0];let nf=0;k.schueler.forEach(s=>{if(fehlt(u,s.id))nf++;else if(u.noten[s.id]!==undefined)cnt[u.noten[s.id]]++});
+  return `<div class="unithead"><h2>${esc(k.name)} · ${esc(u.fach)}</h2><p>${fmtD(u.datum,true)} · ${k.schueler.length} Schüler/innen</p></div>
+  ${k.schueler.length?`<ul class="pupils">${k.schueler.map(s=>{let i=u.noten[s.id];const missing=i===undefined;if(missing)i=START;const f=fehlt(u,s.id);return `<li${f?' class="abs"':''}><span class="pname">${esc(s.name)}${missing&&!f?'<small>neu in dieser Stunde</small>':''}<button class="fbtn" data-a="fehlt" data-id="${esc(s.id)}" aria-pressed="${f}">${f?'fehlt ✓':'fehlt'}</button></span><span class="ctl"><button class="dn" data-a="dn" data-id="${esc(s.id)}" aria-label="Schlechter: ${esc(s.name)}"${i>=4||f?' disabled':''}>▼</button><span id="y_${esc(s.id)}">${f?'<span class="fx">fehlt</span>':svg(i)}</span><button class="up" data-a="up" data-id="${esc(s.id)}" aria-label="Besser: ${esc(s.name)}"${i<=0||f?' disabled':''}>▲</button></span></li>`}).join('')}</ul>`:'<p class="empty">Diese Klasse hat noch keine Namen. Bitte unter „Klassen“ eintragen.</p>'}
+  <div class="panel" style="margin-top:16px"><p style="margin:0 0 8px" id="vert">Verteilung: ${LV.map((l,i)=>`${l.note}: <b>${cnt[i]}</b>`).join(' · ')} · fehlt: <b>${nf}</b></p>
+  <div class="row"><button class="main" data-a="fertig">Fertig</button><button data-a="reset">Alle auf Befriedigend</button><button class="del" data-a="delunit">Stunde löschen</button></div>
+  <p class="hint">Jede Änderung wird sofort auf diesem Gerät gespeichert.</p></div>`;
+}
+
+function vNoten(){
+  if(!S.klassen.length)return '<p class="empty">Noch keine Klassen angelegt.</p>';
+  if(!klasse(U.nk))U.nk=S.klassen[0].id;
+  const fl=faecher(U.nk);if(!fl.includes(U.nf))U.nf=fl[0]||'';
+  const k=klasse(U.nk);
+  let body='<p class="empty">Für diese Klasse gibt es noch keine bewerteten Stunden.</p>';
+  if(U.nf){
+    const all=stats(U.nk,U.nf),part=stats(U.nk,U.nf,U.von,U.bis);
+    const zw=!!(U.von||U.bis);
+    body=`<div class="panel"><h2>${esc(k.name)} · ${esc(U.nf)}</h2><p class="hint">${all.length} Einheit${all.length===1?'':'en'} insgesamt${zw?`, ${part.length} im gewählten Zeitraum`:''}. Tippe auf ein Datum, um die Stunde zu öffnen.</p>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th class="n">Name</th>${all.map(u=>`<th><button data-a="open" data-id="${esc(u.id)}">${fmtD(u.datum)}</button></th>`).join('')}${zw?'<th>Zwischen&shy;note</th>':''}<th>Gesamt&shy;note</th></tr></thead><tbody>
+    ${k.schueler.map(s=>{const a=avg(all,s.id),p=avg(part,s.id);return `<tr><td class="n">${esc(s.name)}</td>${all.map(u=>`<td>${fehlt(u,s.id)?'<span class="fs">f</span>':u.noten[s.id]!==undefined?svg(u.noten[s.id],'sym s'):'–'}</td>`).join('')}${zw?`<td class="avg">${p?num(p.avg)+(zw5(p.avg)?` <span class="grade">(${zw5(p.avg)})</span>`:''):'–'}</td>`:''}<td class="avg">${a?num(a.avg)+(zw5(a.avg)?` <span class="grade">(${zw5(a.avg)})</span>`:''):'–'}</td></tr>`}).join('')}
+    </tbody></table></div>
+    <p class="hint">Durchschnitt = Summe der Mitarbeitsnoten ÷ Anzahl der Einheiten, in denen der Schüler/die Schülerin bewertet wurde. Stunden mit „f“ (fehlt) zählen nicht. Die Note wird mit Kommastelle angezeigt. Bei genau ,50 steht die Zwischennote dabei, z. B. 2,50 (2-3).</p></div>`;
+  }
+  return `<div class="panel"><h2>Zwischen- und Gesamtnote</h2>
+  <div class="grid2"><div><label for="nk">Klasse</label><select id="nk">${S.klassen.map(x=>`<option value="${esc(x.id)}"${x.id===U.nk?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+  <div><label for="nf">Fach</label><select id="nf">${fl.length?fl.map(f=>`<option${f===U.nf?' selected':''}>${esc(f)}</option>`).join(''):'<option value="">—</option>'}</select></div>
+  <div><label for="von">Zwischennote von</label><input id="von" type="date" value="${esc(U.von)}"></div>
+  <div><label for="bis">bis</label><input id="bis" type="date" value="${esc(U.bis)}"></div></div>
+  <p class="hint">Ohne Zeitraum wird nur die Gesamtnote über alle Einheiten gezeigt. Mit Zeitraum kommt die Zwischennote dazu.</p>
+  <div class="row" style="margin-top:8px"><button class="small" data-a="clearzr">Zeitraum leeren</button>${U.nf?'<button class="small" data-a="csv">Als CSV exportieren</button>':''}</div></div>${body}`;
+}
+
+function vKlassen(){
+  return `<div class="panel"><h2>Neue Klasse</h2><label for="kn">Klassenbezeichnung</label><input id="kn" placeholder="z. B. 4d" autocomplete="off">
+  <label for="kl">Namen der Schüler/innen (einer pro Zeile)</label><textarea id="kl" placeholder="Muster Anna&#10;Beispiel Ben"></textarea>
+  <div class="row" style="margin-top:12px"><button class="main" data-a="addKl">Klasse anlegen</button></div>
+  <p class="hint">Tipp: Namensliste aus einer Tabelle kopieren und hier einfügen.</p></div>
+  ${S.klassen.map(k=>{const open=U.edit===k.id;return `<div class="panel"><div class="row" style="justify-content:space-between"><h2>${esc(k.name)}</h2><button class="small" data-a="toggle" data-id="${esc(k.id)}">${open?'Schließen':'Bearbeiten'}</button></div>
+  <p class="hint">${k.schueler.length} Schüler/innen · ${S.einheiten.filter(u=>u.klasseId===k.id).length} bewertete Stunden</p>
+  ${open?`<label>Klassenbezeichnung</label><input data-a="renK" data-id="${esc(k.id)}" value="${esc(k.name)}">
+  <ul class="list">${k.schueler.map(s=>`<li><input data-a="renS" data-k="${esc(k.id)}" data-id="${esc(s.id)}" value="${esc(s.name)}" aria-label="Name"><button class="small del" data-a="delS" data-k="${esc(k.id)}" data-id="${esc(s.id)}">Entfernen</button></li>`).join('')}</ul>
+  <label for="add_${esc(k.id)}">Namen hinzufügen (einer pro Zeile)</label><textarea id="add_${esc(k.id)}"></textarea>
+  <div class="row" style="margin-top:12px"><button data-a="addS" data-id="${esc(k.id)}">Hinzufügen</button><button data-a="sortS" data-id="${esc(k.id)}">Alphabetisch sortieren</button><button class="del" data-a="delK" data-id="${esc(k.id)}">Klasse löschen</button></div>`:''}</div>`}).join('')}`;
+}
+
+function vDaten(){
+  const n=S.einheiten.length;
+  return `<p class="note"><b>Vorschlag zur Datensicherung:</b> Alle Daten bleiben nur auf diesem Gerät in dieser App. Wird der Browserverlauf gelöscht oder das Handy gewechselt, sind sie weg. Bitte regelmäßig eine Sicherung speichern.</p>
+  <div class="panel"><h2>Sicherung</h2><p class="hint">${S.klassen.length} Klassen, ${n} bewertete Stunden gespeichert.</p>
+  <div class="row" style="margin-top:12px"><button class="main" data-a="backup">Sicherung speichern</button><button data-a="restore">Sicherung laden</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <p class="hint">Die Sicherung (JSON-Datei) kann auf einem anderen Gerät mit „Sicherung laden“ eingespielt werden. Das ersetzt die Daten dort.</p></div>
+  <div class="panel"><h2>Noten exportieren</h2><p>Eine Tabelle (CSV, öffnet in Excel) mit allen Einheiten und Durchschnitten erstellst du unter <b>Noten</b> mit „Als CSV exportieren“.</p></div>
+  <div id="out" class="panel" hidden><h2 id="outh">Text</h2><p class="hint">Das Speichern hat nicht geklappt. Kopiere den Inhalt und speichere ihn selbst.</p><textarea id="outt" readonly style="min-height:200px;font-size:13px"></textarea><div class="row" style="margin-top:8px"><button data-a="copy">Kopieren</button></div></div>
+  <div class="panel"><h2>Alles löschen</h2><button class="del" data-a="wipe">Alle Daten löschen</button></div>`;
+}
+
+/* ---------- Export ---------- */
+async function offer(name,text,mime){
+  const file=new File([text],name,{type:mime});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+  try{const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei „'+name+'“ wird gespeichert.');return}catch(e){}
+  if(U.view!=='daten')setView('daten');
+  const o=document.getElementById('out');o.hidden=false;document.getElementById('outh').textContent=name;document.getElementById('outt').value=text;o.scrollIntoView();
+}
+function csv(){
+  const k=klasse(U.nk);const all=stats(U.nk,U.nf),part=stats(U.nk,U.nf,U.von,U.bis);const zw=!!(U.von||U.bis);
+  const q=v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const head=['Name',...all.map(u=>fmtD(u.datum,false)+u.datum.slice(0,4))];
+  if(zw)head.push('Zwischennote ('+(U.von?fmtD(U.von)+U.von.slice(0,4):'Beginn')+' bis '+(U.bis?fmtD(U.bis)+U.bis.slice(0,4):'heute')+')','Zwischennote');
+  head.push('Anzahl Einheiten','Gesamtnote Ø','Gesamtnote Zwischennote');
+  const rows=[['Klasse',k.name],['Fach',U.nf],['Skala','1 = eingekreistes Plus, 2 = Plus, 3 = eingekreiste Welle, 4 = Welle, 5 = eingekreistes Minus'],[],head];
+  for(const s of k.schueler){const a=avg(all,s.id),p=avg(part,s.id);const r=[s.name,...all.map(u=>fehlt(u,s.id)?'fehlt':u.noten[s.id]!==undefined?LV[u.noten[s.id]].note:'')];if(zw)r.push(p?num(p.avg):'',p?zw5(p.avg):'');r.push(a?a.n:0,a?num(a.avg):'',a?zw5(a.avg):'');rows.push(r)}
+  const txt='﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n');
+  offer(('Mitarbeit_'+k.name+'_'+U.nf+'_'+today()).replace(/[^\wäöüÄÖÜß.-]+/g,'_')+'.csv',txt,'text/csv');
+}
+
+/* ---------- Aktionen ---------- */
+function startUnit(){
+  const kid=document.getElementById('sk').value,fach=document.getElementById('sf').value.trim(),datum=document.getElementById('sd').value;
+  U.kl=kid;U.fach=fach;U.datum=datum||today();
+  if(!fach){toast('Bitte ein Fach eintragen.');document.getElementById('sf').focus();return}
+  const ex=S.einheiten.find(u=>u.klasseId===kid&&u.fach.toLowerCase()===fach.toLowerCase()&&u.datum===U.datum);
+  if(ex){U.unit=ex.id;U.view='einheit';render();toast('Diese Stunde gibt es schon. Sie wurde geöffnet.');return}
+  const k=klasse(kid);const noten={};k.schueler.forEach(s=>noten[s.id]=START);
+  const u={id:uid(),klasseId:kid,fach,datum:U.datum,noten,t:Date.now()};S.einheiten.push(u);save();
+  U.unit=u.id;setView('einheit');
+}
+function step(sid,d){
+  const u=S.einheiten.find(x=>x.id===U.unit);if(!u)return;
+  if(fehlt(u,sid))return;let i=u.noten[sid];if(i===undefined)i=START;i=Math.max(0,Math.min(4,i+d));u.noten[sid]=i;save();
+  const y=document.getElementById('y_'+sid);y.innerHTML=svg(i);const li=y.closest('li');
+  li.querySelector('.dn').disabled=i>=4;li.querySelector('.up').disabled=i<=0;const sm=li.querySelector('small');if(sm)sm.remove();
+  const s=y.firstChild;s.classList.add('pop');setTimeout(()=>s.classList.remove('pop'),130);
+  const k=klasse(u.klasseId);const cnt=[0,0,0,0,0];let nf=0;k.schueler.forEach(x=>{if(fehlt(u,x.id))nf++;else if(u.noten[x.id]!==undefined)cnt[u.noten[x.id]]++});
+  const p=document.getElementById('vert');if(p)p.innerHTML='Verteilung: '+LV.map((l,j)=>`${l.note}: <b>${cnt[j]}</b>`).join(' · ')+` · fehlt: <b>${nf}</b>`;
+}
+const lines=t=>t.split(/\r?\n/).map(x=>x.replace(/\t/g,' ').trim()).filter(Boolean);
+
+app.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='goKlassen')setView('klassen');
+  else if(a==='beispiel'){const n=['Aigner Lena','Bauer Jonas','Fischer Emma','Gruber Paul','Huber Mia','Mayer Felix','Moser Sophie','Wagner Elias'];S.klassen.push({id:uid(),name:'Beispiel 4d',schueler:n.map(x=>({id:uid(),name:x}))});save();U.kl=S.klassen.at(-1).id;U.nk=U.kl;U.fach='Geschichte';render()}
+  else if(a==='beginnen')startUnit();
+  else if(a==='open'){U.unit=id;U.view='einheit';render();window.scrollTo(0,0)}
+  else if(a==='fehlt'){const u=S.einheiten.find(x=>x.id===U.unit);if(u){u.fehlt=u.fehlt||{};if(u.fehlt[id])delete u.fehlt[id];else{u.fehlt[id]=true;if(u.noten[id]===undefined)u.noten[id]=START}save();const y=window.scrollY;render();window.scrollTo(0,y)}}
+  else if(a==='up')step(id,-1);
+  else if(a==='dn')step(id,1);
+  else if(a==='fertig'){const u=S.einheiten.find(x=>x.id===U.unit);if(u){U.nk=u.klasseId;U.nf=u.fach}setView('start');toast('Gespeichert.')}
+  else if(a==='reset'){if(await ask('Alle Symbole dieser Stunde auf Befriedigend (eingekreiste Welle) zurücksetzen?','Zurücksetzen')){const u=S.einheiten.find(x=>x.id===U.unit);for(const s of klasse(u.klasseId).schueler)u.noten[s.id]=START;save();render()}}
+  else if(a==='delunit'){if(await ask('Diese Stunde mit allen Bewertungen löschen?','Löschen')){S.einheiten=S.einheiten.filter(x=>x.id!==U.unit);save();setView('start')}}
+  else if(a==='clearzr'){U.von='';U.bis='';render()}
+  else if(a==='csv')csv();
+  else if(a==='addKl'){const n=document.getElementById('kn').value.trim();if(!n){toast('Bitte eine Klassenbezeichnung eintragen.');return}const k={id:uid(),name:n,schueler:lines(document.getElementById('kl').value).map(x=>({id:uid(),name:x}))};S.klassen.push(k);save();U.kl=k.id;U.nk=k.id;U.edit=k.id;render();toast('Klasse '+n+' angelegt.')}
+  else if(a==='toggle'){U.edit=U.edit===id?'':id;render()}
+  else if(a==='addS'){const k=klasse(id);const l=lines(document.getElementById('add_'+id).value);l.forEach(x=>k.schueler.push({id:uid(),name:x}));save();render();toast(l.length+' Namen hinzugefügt.')}
+  else if(a==='sortS'){klasse(id).schueler.sort((x,y)=>x.name.localeCompare(y.name,'de'));save();render()}
+  else if(a==='delS'){const k=klasse(b.dataset.k);const s=k.schueler.find(x=>x.id===id);if(await ask(s.name+' aus der Klasse entfernen? Bisherige Bewertungen werden nicht mehr angezeigt.','Entfernen')){k.schueler=k.schueler.filter(x=>x.id!==id);save();render()}}
+  else if(a==='delK'){const k=klasse(id);if(await ask('Klasse '+k.name+' mit allen bewerteten Stunden löschen?','Löschen')){S.klassen=S.klassen.filter(x=>x.id!==id);S.einheiten=S.einheiten.filter(u=>u.klasseId!==id);save();U.kl=S.klassen[0]?.id||'';U.nk=U.kl;render()}}
+  else if(a==='backup')offer('Mitarbeit_Sicherung_'+today()+'.json',JSON.stringify({app:'mitarbeit',version:1,gespeichert:new Date().toISOString(),...S},null,1),'application/json');
+  else if(a==='restore')document.getElementById('file').click();
+  else if(a==='copy'){const t=document.getElementById('outt');try{await navigator.clipboard.writeText(t.value);toast('Kopiert.')}catch(err){t.select();toast('Bitte markierten Text kopieren.')}}
+  else if(a==='wipe'){if(await ask('Wirklich alle Klassen und Bewertungen auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden.','Alles löschen')){S={klassen:[],einheiten:[]};save();U.kl='';U.nk='';setView('start')}}
+});
+app.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='sk')U.kl=t.value;
+  else if(t.id==='sd')U.datum=t.value;
+  else if(t.id==='nk'){U.nk=t.value;U.nf='';render()}
+  else if(t.id==='nf'){U.nf=t.value;render()}
+  else if(t.id==='von'||t.id==='bis'){U[t.id]=t.value;render()}
+  else if(t.dataset.a==='renK'){const v=t.value.trim();if(v){klasse(t.dataset.id).name=v;save();render()}}
+  else if(t.dataset.a==='renS'){const v=t.value.trim();if(v){klasse(t.dataset.k).schueler.find(x=>x.id===t.dataset.id).name=v;save()}}
+  else if(t.id==='file'&&t.files[0]){try{const d=JSON.parse(await t.files[0].text());if(!d||!Array.isArray(d.klassen)||!Array.isArray(d.einheiten))throw 0;
+    if(await ask('Sicherung mit '+d.klassen.length+' Klassen und '+d.einheiten.length+' Stunden laden? Die aktuellen Daten auf diesem Gerät werden ersetzt.','Laden')){S={klassen:d.klassen,einheiten:d.einheiten};save();U.kl=S.klassen[0]?.id||'';U.nk=U.kl;toast('Sicherung geladen.');setView('start')}}catch(err){toast('Diese Datei ist keine gültige Sicherung.')}}
+});
+app.addEventListener('input',e=>{if(e.target.id==='sf')U.fach=e.target.value});
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+}
+</script>
+</body>
+</html>
