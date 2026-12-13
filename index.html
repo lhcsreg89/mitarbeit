@@ -214,13 +214,16 @@ function vNoten(){
 function vKlassen(){
   return `<div class="panel"><h2>Neue Klasse</h2><label for="kn">Klassenbezeichnung</label><input id="kn" placeholder="z. B. 4d" autocomplete="off">
   <label for="kl">Namen der Schüler/innen (einer pro Zeile)</label><textarea id="kl" placeholder="Muster Anna&#10;Beispiel Ben"></textarea>
+  <div class="row" style="margin-top:8px"><button class="small" data-a="imp" data-t="kl">Namen aus Datei laden (PDF, CSV, TXT)</button></div>
   <div class="row" style="margin-top:12px"><button class="main" data-a="addKl">Klasse anlegen</button></div>
-  <p class="hint">Tipp: Namensliste aus einer Tabelle kopieren und hier einfügen.</p></div>
+  <p class="hint">Die Datei wird nur auf diesem Gerät gelesen. Bitte die Liste danach prüfen und überflüssige Zeilen (z. B. Überschriften) löschen.</p></div>
+  <input type="file" id="impf" accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" hidden>
   ${S.klassen.map(k=>{const open=U.edit===k.id;return `<div class="panel"><div class="row" style="justify-content:space-between"><h2>${esc(k.name)}</h2><button class="small" data-a="toggle" data-id="${esc(k.id)}">${open?'Schließen':'Bearbeiten'}</button></div>
   <p class="hint">${k.schueler.length} Schüler/innen · ${S.einheiten.filter(u=>u.klasseId===k.id).length} bewertete Stunden</p>
   ${open?`<label>Klassenbezeichnung</label><input data-a="renK" data-id="${esc(k.id)}" value="${esc(k.name)}">
   <ul class="list">${k.schueler.map(s=>`<li><input data-a="renS" data-k="${esc(k.id)}" data-id="${esc(s.id)}" value="${esc(s.name)}" aria-label="Name"><button class="small del" data-a="delS" data-k="${esc(k.id)}" data-id="${esc(s.id)}">Entfernen</button></li>`).join('')}</ul>
   <label for="add_${esc(k.id)}">Namen hinzufügen (einer pro Zeile)</label><textarea id="add_${esc(k.id)}"></textarea>
+  <div class="row" style="margin-top:8px"><button class="small" data-a="imp" data-t="add_${esc(k.id)}">Namen aus Datei laden</button></div>
   <div class="row" style="margin-top:12px"><button data-a="addS" data-id="${esc(k.id)}">Hinzufügen</button><button data-a="sortS" data-id="${esc(k.id)}">Alphabetisch sortieren</button><button class="del" data-a="delK" data-id="${esc(k.id)}">Klasse löschen</button></div>`:''}</div>`}).join('')}`;
 }
 
@@ -276,11 +279,35 @@ function step(sid,d){
   const k=klasse(u.klasseId);const cnt=[0,0,0,0,0];let nf=0;k.schueler.forEach(x=>{if(fehlt(u,x.id))nf++;else if(u.noten[x.id]!==undefined)cnt[u.noten[x.id]]++});
   const p=document.getElementById('vert');if(p)p.innerHTML='Verteilung: '+LV.map((l,j)=>`${l.note}: <b>${cnt[j]}</b>`).join(' · ')+` · fehlt: <b>${nf}</b>`;
 }
+/* ---------- Namen aus Datei (wird nur lokal gelesen) ---------- */
+let impTarget='';
+const clean=s=>s.includes(':')?'':s.replace(/\s+/g,' ').replace(/^\s*\d+\s*[.)]?\s+/,'').split(' ').filter(w=>!/\d/.test(w)&&(!/^[a-zäöü.]{1,4}$/.test(w)||/^(von|van|de|del|der|den|da|di|du|zu|la|le|ten|ter|al|el|bin|ibn)$/.test(w))).join(' ').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g,'').trim();
+const looksName=s=>/\p{L}.*\p{L}/u.test(s)&&s.length<=60&&!/^(name|nachname|vorname|familienname|schüler|schülerin|klasse|klassenliste|klassenvorstand|schuljahr|seite|kat\.?|nr\.?)\b/i.test(s);
+async function namesFromFile(f){
+  const n=f.name.toLowerCase();let rows=[];
+  if(n.endsWith('.pdf')||f.type==='application/pdf'){
+    const pdfjs=await import('./lib/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc='./lib/pdf.worker.min.mjs';
+    const doc=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false,enableXfa:false}).promise;
+    for(let p=1;p<=doc.numPages;p++){
+      const tc=await (await doc.getPage(p)).getTextContent();const byY=new Map();
+      for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=Math.round(it.transform[5]/3);const r=byY.get(y)||[];r.push({x:it.transform[4],s:it.str});byY.set(y,r)}
+      [...byY.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,r])=>rows.push(r.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ')));
+    }
+  }else{
+    const t=await f.text();const ls=t.replace(/^﻿/,'').split(/\r?\n/);
+    const sep=[';','\t',','].find(s=>ls.filter(l=>l.includes(s)).length>ls.length/2);
+    rows=sep?ls.map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,'').trim()).filter(c=>c&&!/\d/.test(c)).slice(0,2).join(' ')):ls;
+  }
+  const out=[];for(const r of rows){const c=clean(r);if(looksName(c)&&!out.includes(c))out.push(c)}
+  return out;
+}
 const lines=t=>t.split(/\r?\n/).map(x=>x.replace(/\t/g,' ').trim()).filter(Boolean);
 
 app.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.a,id=b.dataset.id;
-  if(a==='goKlassen')setView('klassen');
+  if(a==='imp'){impTarget=b.dataset.t;const f=document.getElementById('impf');f.value='';f.click()}
+  else if(a==='goKlassen')setView('klassen');
   else if(a==='beispiel'){const n=['Aigner Lena','Bauer Jonas','Fischer Emma','Gruber Paul','Huber Mia','Mayer Felix','Moser Sophie','Wagner Elias'];S.klassen.push({id:uid(),name:'Beispiel 4d',schueler:n.map(x=>({id:uid(),name:x}))});save();U.kl=S.klassen.at(-1).id;U.nk=U.kl;U.fach='Geschichte';render()}
   else if(a==='beginnen')startUnit();
   else if(a==='open'){U.unit=id;U.view='einheit';render();window.scrollTo(0,0)}
@@ -312,6 +339,7 @@ app.addEventListener('change',async e=>{
   else if(t.id==='von'||t.id==='bis'){U[t.id]=t.value;render()}
   else if(t.dataset.a==='renK'){const v=t.value.trim();if(v){klasse(t.dataset.id).name=v;save();render()}}
   else if(t.dataset.a==='renS'){const v=t.value.trim();if(v){klasse(t.dataset.k).schueler.find(x=>x.id===t.dataset.id).name=v;save()}}
+  else if(t.id==='impf'&&t.files[0]){const ta=document.getElementById(impTarget);if(!ta)return;toast('Datei wird gelesen …');try{const n=await namesFromFile(t.files[0]);if(!n.length)toast('In dieser Datei wurden keine Namen gefunden.');else{ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+n.join('\n');ta.focus();toast(n.length+' Zeilen eingelesen. Bitte prüfen.')}}catch(err){console.error(err);toast('Die Datei konnte nicht gelesen werden.')}}
   else if(t.id==='file'&&t.files[0]){try{const d=JSON.parse(await t.files[0].text());if(!d||!Array.isArray(d.klassen)||!Array.isArray(d.einheiten))throw 0;
     if(await ask('Sicherung mit '+d.klassen.length+' Klassen und '+d.einheiten.length+' Stunden laden? Die aktuellen Daten auf diesem Gerät werden ersetzt.','Laden')){S={klassen:d.klassen,einheiten:d.einheiten};save();U.kl=S.klassen[0]?.id||'';U.nk=U.kl;toast('Sicherung geladen.');setView('start')}}catch(err){toast('Diese Datei ist keine gültige Sicherung.')}}
 });
