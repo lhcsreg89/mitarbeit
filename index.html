@@ -149,8 +149,8 @@ function stats(kid,fach,von,bis){
 }
 const fehlt=(u,sid)=>!!(u.fehlt&&u.fehlt[sid]);
 function avg(us,sid){const v=us.filter(u=>!fehlt(u,sid)).map(u=>u.noten[sid]).filter(x=>x!==undefined).map(i=>LV[i].note);return v.length?{n:v.length,sum:v.reduce((a,b)=>a+b,0),avg:v.reduce((a,b)=>a+b,0)/v.length}:null}
-// Zwischennote nur bei genau x,50 (z. B. 2,50 -> 2-3), sonst keine Zusatzangabe
-const zw5=a=>{const c=Math.round(a*100);return c%100===50?Math.floor(c/100)+'-'+(Math.floor(c/100)+1):''};
+// Note zum Durchschnitt: genau x,50 -> Zwischennote (2,50 -> 2-3), sonst die nächstgelegene ganze Note (2,30 -> 2; 2,70 -> 3)
+const zw5=a=>{const c=Math.round(a*100),g=Math.floor(c/100),r=c%100;return r===50?g+'-'+(g+1):String(r<50?g:g+1)};
 const faecher=kid=>[...new Set(S.einheiten.filter(u=>!kid||u.klasseId===kid).map(u=>u.fach))].sort((a,b)=>a.localeCompare(b,'de'));
 
 /* ---------- Ansichten ---------- */
@@ -200,7 +200,7 @@ function vNoten(){
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th class="n">Name</th>${all.map(u=>`<th><button data-a="open" data-id="${esc(u.id)}">${fmtD(u.datum)}</button></th>`).join('')}${zw?'<th>Zwischen&shy;note</th>':''}<th>Gesamt&shy;note</th></tr></thead><tbody>
     ${k.schueler.map(s=>{const a=avg(all,s.id),p=avg(part,s.id);return `<tr><td class="n">${esc(s.name)}</td>${all.map(u=>`<td>${fehlt(u,s.id)?'<span class="fs">f</span>':u.noten[s.id]!==undefined?svg(u.noten[s.id],'sym s'):'–'}</td>`).join('')}${zw?`<td class="avg">${p?num(p.avg)+(zw5(p.avg)?` <span class="grade">(${zw5(p.avg)})</span>`:''):'–'}</td>`:''}<td class="avg">${a?num(a.avg)+(zw5(a.avg)?` <span class="grade">(${zw5(a.avg)})</span>`:''):'–'}</td></tr>`}).join('')}
     </tbody></table></div>
-    <p class="hint">Durchschnitt = Summe der Mitarbeitsnoten ÷ Anzahl der Einheiten, in denen der Schüler/die Schülerin bewertet wurde. Stunden mit „f“ (fehlt) zählen nicht. Die Note wird mit Kommastelle angezeigt. Bei genau ,50 steht die Zwischennote dabei, z. B. 2,50 (2-3).</p></div>`;
+    <p class="hint">Durchschnitt = Summe der Mitarbeitsnoten ÷ Anzahl der Einheiten, in denen der Schüler/die Schülerin bewertet wurde. Stunden mit „f“ (fehlt) zählen nicht. In Klammer steht die Note: bei genau ,50 die Zwischennote (2,50 → 2-3), sonst die nächstgelegene ganze Note (2,30 → 2, 2,70 → 3).</p></div>`;
   }
   return `<div class="panel"><h2>Zwischen- und Gesamtnote</h2>
   <div class="grid2"><div><label for="nk">Klasse</label><select id="nk">${S.klassen.map(x=>`<option value="${esc(x.id)}"${x.id===U.nk?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
@@ -251,8 +251,8 @@ function csv(){
   const k=klasse(U.nk);const all=stats(U.nk,U.nf),part=stats(U.nk,U.nf,U.von,U.bis);const zw=!!(U.von||U.bis);
   const q=v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const head=['Name',...all.map(u=>fmtD(u.datum,false)+u.datum.slice(0,4))];
-  if(zw)head.push('Zwischennote ('+(U.von?fmtD(U.von)+U.von.slice(0,4):'Beginn')+' bis '+(U.bis?fmtD(U.bis)+U.bis.slice(0,4):'heute')+')','Zwischennote');
-  head.push('Anzahl Einheiten','Gesamtnote Ø','Gesamtnote Zwischennote');
+  if(zw)head.push('Zwischennote ('+(U.von?fmtD(U.von)+U.von.slice(0,4):'Beginn')+' bis '+(U.bis?fmtD(U.bis)+U.bis.slice(0,4):'heute')+')','Zwischennote Note');
+  head.push('Anzahl Einheiten','Gesamtnote Ø','Gesamtnote Note');
   const rows=[['Klasse',k.name],['Fach',U.nf],['Skala','1 = eingekreistes Plus, 2 = Plus, 3 = eingekreiste Welle, 4 = Welle, 5 = eingekreistes Minus'],[],head];
   for(const s of k.schueler){const a=avg(all,s.id),p=avg(part,s.id);const r=[s.name,...all.map(u=>fehlt(u,s.id)?'fehlt':u.noten[s.id]!==undefined?LV[u.noten[s.id]].note:'')];if(zw)r.push(p?num(p.avg):'',p?zw5(p.avg):'');r.push(a?a.n:0,a?num(a.avg):'',a?zw5(a.avg):'');rows.push(r)}
   const txt='﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n');
